@@ -511,12 +511,11 @@ class AudioRecognizer(
                 try {
                     preloadModels()
                 } catch(e: InvalidModelException) {
-                    throw e
-
                     withContext(Dispatchers.Main) {
                         reset()
                         listener.modelLoadingFailed()
                     }
+                    return@withContext
                 }
 
                 yield()

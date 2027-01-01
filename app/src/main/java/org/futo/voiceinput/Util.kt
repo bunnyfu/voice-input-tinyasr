@@ -5,7 +5,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.util.Log
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
@@ -26,9 +28,6 @@ import org.futo.voiceinput.settings.ENABLE_ANIMATIONS
 import org.futo.voiceinput.settings.ENABLE_SOUND
 import org.futo.voiceinput.settings.IS_VAD_ENABLED
 import org.futo.voiceinput.settings.LANGUAGE_TOGGLES
-import org.futo.voiceinput.settings.LEGACY_ENGLISH_MODEL_INDEX
-import org.futo.voiceinput.settings.LEGACY_MULTILINGUAL_MODEL_INDEX
-import org.futo.voiceinput.settings.LEGACY_USE_LANGUAGE_SPECIFIC_MODELS
 import org.futo.voiceinput.settings.MANUALLY_SELECT_LANGUAGE
 import org.futo.voiceinput.settings.MIGRATED_ENGLISH_MODEL
 import org.futo.voiceinput.settings.MODEL_OPTIONS
@@ -40,13 +39,11 @@ import org.futo.voiceinput.settings.VERBOSE_PROGRESS
 import org.futo.voiceinput.settings.getSetting
 import org.futo.voiceinput.settings.setSetting
 import org.futo.voiceinput.shared.DefaultModelOption
-import org.futo.voiceinput.shared.DefaultModelsByLanguage
 import org.futo.voiceinput.shared.RecognizerViewSettings
 import org.futo.voiceinput.shared.RecordingSettings
+import org.futo.voiceinput.shared.TINYASR_MODEL_ID
 import org.futo.voiceinput.shared.lookupModel
-import org.futo.voiceinput.shared.lookupModelLegacy
 import org.futo.voiceinput.shared.types.Language
-import org.futo.voiceinput.shared.types.LegacyId
 import org.futo.voiceinput.shared.types.ModelLoader
 import org.futo.voiceinput.shared.types.getLanguageFromWhisperString
 import org.futo.voiceinput.shared.types.toWhisperString
@@ -226,8 +223,6 @@ fun Context.loadCurrentModelList() = loadRecognizerSettings().modelRunConfigurat
 // upgrade older settings to newer (note: it also runs on fresh install since default migration lvl is 0)
 fun Context.performMigrationsIfNecessary(): Set<String>? {
     val options = getSetting(MODEL_OPTIONS).toMutableSet()
-    var multiModelIdx = getSetting(LEGACY_MULTILINGUAL_MODEL_INDEX)
-    var englishModelIdx = getSetting(LEGACY_ENGLISH_MODEL_INDEX)
 
     val migrationLvl = getSetting(MIGRATED_ENGLISH_MODEL)
 
@@ -250,42 +245,52 @@ fun Context.performMigrationsIfNecessary(): Set<String>? {
             }
         }
 
+        if(passesSanityCheck && options.any { !it.modelOptionResolves() }) {
+            Log.e("MigrationUtils", "Model Options do not pass sanity check due to unresolvable models! $options")
+            passesSanityCheck = false
+            options.clear()
+        }
+
         if(passesSanityCheck) return null
     }
 
     runBlocking { setSetting(MIGRATED_ENGLISH_MODEL, CURRENT_MIGRATION_LEVEL) }
 
-    val oldDefaultEnglishModelIdx = 0
-    if(englishModelIdx == oldDefaultEnglishModelIdx && lookupModelLegacy(false, oldDefaultEnglishModelIdx)?.exists(this) != true) {
-        englishModelIdx = LegacyId.EnglishAsr4allM.idx!!
-    }
-
-    if(englishModelIdx == LEGACY_ENGLISH_MODEL_INDEX.default) englishModelIdx = lookupModel(DefaultModelsByLanguage[Language.English]!!)!!.legacyId.idx!!
-    if(multiModelIdx == LEGACY_MULTILINGUAL_MODEL_INDEX.default) multiModelIdx = LegacyId.MultiWhisperBase.idx!!
-
-    // Perform migration to new string set system
+    // Stored options from older builds may reference models removed in this TinyASR-only build.
+    // Keep them only if every entry still resolves; otherwise reset to the bundled model below.
     if(options.isNotEmpty()) {
-        Log.e("MigrationUtils", "expected an empty MODEL_OPTIONS during first migration! got $options")
-        return null
+        if(options.all { it.modelOptionResolves() }) return null
+        Log.e("MigrationUtils", "MODEL_OPTIONS reference unknown models, resetting to defaults! got $options")
     }
 
-    options.add("multi:" + lookupModelLegacy(true, multiModelIdx)!!.id)
+    // TinyASR-only build: always migrate to the bundled model for multi + en/ru/uk
+    val migratedOptions = DefaultModelOption.toMutableSet()
 
-    if(getSetting(LEGACY_USE_LANGUAGE_SPECIFIC_MODELS)) {
-        options.add(Language.English.toWhisperString() + ":" + lookupModelLegacy(false, englishModelIdx)!!.id)
-    } else {
-        options.add(Language.English.toWhisperString() + ":")
+    runBlocking { setSetting(MODEL_OPTIONS, migratedOptions) }
+
+    // Older builds may have enabled languages the bundled TinyASR pack doesn't support (e.g. "de").
+    // Keep only supported ones; if nothing is left, fall back to English so we don't end up with an
+    // empty language set (hidden selector + silent engine fallback).
+    val storedLanguageStrings = getSetting(LANGUAGE_TOGGLES)
+    val storedLanguages = storedLanguageStrings.mapNotNull { getLanguageFromWhisperString(it) }
+    val supportedLanguages = lookupModel(TINYASR_MODEL_ID)?.caps?.supportedLanguages ?: emptySet()
+    val sanitizedLanguages = storedLanguages.filter { it in supportedLanguages }
+    val finalStrings = (if(sanitizedLanguages.isEmpty()) setOf(Language.English) else sanitizedLanguages.toSet())
+        .map { it.toWhisperString() }.toSet()
+    if(finalStrings != storedLanguageStrings) {
+        Log.w("MigrationUtils", "Enabled languages unsupported by TinyASR pack, resetting to $finalStrings (was $storedLanguageStrings)")
+        runBlocking { setSetting(LANGUAGE_TOGGLES, finalStrings) }
     }
 
-    DefaultModelsByLanguage.forEach {
-        val lang = it.key?.toWhisperString()
-        if(lang != null && !options.any { it.startsWith("$lang:") }) {
-            options.add("$lang:${it.value}")
-        }
-    }
+    return migratedOptions
+}
 
-    runBlocking { setSetting(MODEL_OPTIONS, options) }
-    return options
+/// True if a stored "lang:modelId" option still points at a model bundled in this build.
+/// An empty model id means "fall back to the multilingual model" and is kept.
+private fun String.modelOptionResolves(): Boolean {
+    val parts = split(':', limit = 2)
+    if(parts.size != 2) return false
+    return parts[1].isEmpty() || lookupModel(parts[1]) != null
 }
 
 /// language == null is guaranteed to be the multilingual model
@@ -297,6 +302,48 @@ fun Iterable<String>.parseModelOptions() = mapNotNull { elem ->
             if((lang != null || it[0] == "multi") && model != null) lang to model else null
         } else null
     }
+}
+
+/// Resolves which of the enabled [Language]s the user is likely dictating in, based on the keyboard
+/// they were typing on and, failing that, the device locale.
+/// Candidates (first that maps to an enabled language wins):
+/// 1. the currently selected input method subtype (on the RECOGNIZE_SPEECH path this is the typing
+///    keyboard, whose subtype carries a locale; inside our own IME its voice subtype has no locale
+///    and is skipped);
+/// 2. the previously used input method subtype (API 31+);
+/// 3. the device's primary locale.
+/// Returns null when nothing matches, in which case the in-app language selector is shown.
+internal fun Context.resolveKeyboardLanguage(enabled: Set<Language>): Language? {
+    fun match(tag: String?): Language? {
+        if(tag == null) return null
+        // Compare normalized BCP-47 primary language subtag against whisper codes ("ru-RU" -> "ru").
+        val primary = tag.substringBefore('-').substringBefore('_').lowercase()
+        if(primary.isEmpty()) return null
+        return enabled.find { it.toWhisperString() == primary }
+    }
+
+    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+
+    try {
+        val current = imm?.currentInputMethodSubtype
+        // getLanguageTag() is @NonNull but returns "" when the keyboard only declares imeSubtypeLocale,
+        // so fall back to locale only when the tag is blank.
+        match(current?.languageTag?.takeIf { it.isNotEmpty() } ?: current?.locale)?.let { return it }
+    } catch (e: Exception) {
+        Log.w("resolveKeyboardLanguage", "currentInputMethodSubtype failed", e)
+    }
+
+    try {
+        if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val last = imm?.lastInputMethodSubtype
+            match(last?.languageTag?.takeIf { it.isNotEmpty() } ?: last?.locale)?.let { return it }
+        }
+    } catch (e: Exception) {
+        Log.w("resolveKeyboardLanguage", "lastInputMethodSubtype failed", e)
+    }
+
+    // Device locale fallback (Configuration.getLocales requires API 24 = our minSdk).
+    return match(resources.configuration.locales[0].toString())
 }
 
 fun Context.loadRecognizerSettings(inlinePartialResult: Boolean = false): RecognizerViewSettings {
@@ -328,16 +375,34 @@ fun Context.loadRecognizerSettings(inlinePartialResult: Boolean = false): Recogn
     }
 
 
-    val needLanguageSelector = languages.size > 1 && (
-        getSetting(MANUALLY_SELECT_LANGUAGE)
-                || !primaryModel.caps.supportsLanguageDetection
-    )
-
     // remove unsupported languages
     languages.filter { it !in primaryModel.caps.supportedLanguages && it !in languageSpecificModels }.forEach {
         languages.remove(it)
     }
 
+    if(languages.isEmpty()) {
+        // Every enabled language was unsupported by the resolved model. Fall back to the first
+        // language the model supports (Language enum order) instead of running with an empty set.
+        val fallback = Language.entries.firstOrNull { it in primaryModel.caps.supportedLanguages } ?: Language.English
+        Log.w("SettingsUtils", "No enabled language supported by the primary model, falling back to $fallback")
+        languages.add(fallback)
+    }
+
+    // Instead of showing the selector for every multi-language setup, resolve the dictation language
+    // from the active keyboard (or device locale). When it maps to an enabled language we narrow the
+    // runtime languages to just that one, which also makes needLanguageSelector false below.
+    // Stored settings (LANGUAGE_TOGGLES) are untouched.
+    if(languages.size > 1) {
+        resolveKeyboardLanguage(languages)?.let { resolved ->
+            languages.clear()
+            languages.add(resolved)
+        }
+    }
+
+    val needLanguageSelector = languages.size > 1 && (
+        getSetting(MANUALLY_SELECT_LANGUAGE)
+                || !primaryModel.caps.supportsLanguageDetection
+    )
 
     return RecognizerViewSettings(
         shouldShowVerboseFeedback = getSetting(VERBOSE_PROGRESS),

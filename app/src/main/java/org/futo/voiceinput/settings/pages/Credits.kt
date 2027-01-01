@@ -93,35 +93,11 @@ fun CreditsScreen(openDependencies: () -> Unit = {}, navController: NavHostContr
         ScreenTitle(title = stringResource(id = R.string.credits_title), showBack = true, navController = navController)
 
         CreditItem(
-            name = "OpenAI Whisper",
+            name = "TinyASR",
             thanksFor = stringResource(R.string.thanks_for_the_voice_recognition_model),
-            link = "https://github.com/openai/whisper",
-            license = "MIT",
-            copyright = "Copyright (c) 2022 OpenAI"
-        )
-
-        CreditItem(
-            name = "NVIDIA Nemotron/Parakeet",
-            thanksFor = stringResource(R.string.thanks_for_the_voice_recognition_model),
-            link = "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
-            license = "OpenMDW-1.1",
-            copyright = "Copyright (c) 2026 NVIDIA"
-        )
-
-        CreditItem(
-            name = "whisper.cpp & ggml",
-            thanksFor = stringResource(R.string.thanks_for_the_machine_learning_inference_library),
-            link = "https://github.com/ggerganov/whisper.cpp",
-            license = "MIT",
-            copyright = "Copyright (c) 2023 Georgi Gerganov"
-        )
-
-        CreditItem(
-            name = "transcribe.cpp",
-            thanksFor = stringResource(R.string.thanks_for_the_machine_learning_inference_library),
-            link = "https://github.com/handy-computer/transcribe.cpp",
-            license = "MIT",
-            copyright = "Copyright (c) 2026 The transcribe.cpp authors"
+            link = "https://github.com/dkaraush/tinyasr",
+            license = "Apache-2.0",
+            copyright = "Copyright (c) Telegram Messenger LLP"
         )
 
         CreditItem(

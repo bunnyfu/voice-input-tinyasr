@@ -19,14 +19,8 @@ class CrashLoggingApplication : Application(), ComponentCallbacks2 {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val modelManager = ModelManager(this)
     companion object {
-        private var libraryInitialized = false
-
         @JvmStatic
         fun getModelManager(context: Context): ModelManager? {
-            if(!libraryInitialized) {
-                System.loadLibrary("voiceinput")
-                libraryInitialized = true
-            }
             return (context.applicationContext as? CrashLoggingApplication)?.modelManager
         }
     }

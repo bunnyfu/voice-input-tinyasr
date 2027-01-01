@@ -44,6 +44,8 @@ import org.futo.voiceinput.settings.TipKind
 import org.futo.voiceinput.settings.useDataStore
 import org.futo.voiceinput.settings.useInvertedDataStore
 import org.futo.voiceinput.shared.ALL_MODELS
+import org.futo.voiceinput.shared.DefaultModelOption
+import org.futo.voiceinput.shared.TINYASR_MODEL_ID
 import org.futo.voiceinput.shared.types.Language
 import org.futo.voiceinput.shared.types.ModelLoader
 import org.futo.voiceinput.shared.types.getLanguageFromWhisperString
@@ -100,7 +102,7 @@ fun ModelsScreen(
     val (languages, _) = useDataStore(LANGUAGE_TOGGLES)
     val (modelsRaw, setModels) = useDataStore(MODEL_OPTIONS)
 
-    val models = remember(modelsRaw) { modelsRaw.parseModelOptions().toMap() }
+    val models = remember(modelsRaw) { modelsRaw.parseModelOptions().ifEmpty { DefaultModelOption.parseModelOptions() }.toMap() }
 
     val multilingualShouldBeShown = remember(languages, models) {
         val languagesWithModelsSet = models.keys.filterNotNull().toSet()
@@ -193,8 +195,10 @@ fun ModelsScreen(
                     Text(stringResource(R.string.english_model), style = Typography.Heading.Medium,
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(0.dp, 16.dp))
 
-                    val sortedModels = ALL_MODELS.filter { it.caps.supportedLanguages == setOf(Language.English) }
-                        .sortedBy { it.caps.paramCount }
+                    val sortedModels = ALL_MODELS.filter {
+                        it.caps.supportedLanguages == setOf(Language.English) ||
+                            (it.id == TINYASR_MODEL_ID && Language.English in it.caps.supportedLanguages)
+                    }.sortedBy { it.caps.paramCount }
 
                     modelItems(
                         R.string.streaming_models_recommended, models[Language.English], { updateModelOptions(Language.English.toWhisperString(), it) },
@@ -230,6 +234,31 @@ fun ModelsScreen(
             }
 
             Spacer(Modifier.height(16.dp))
+        }
+
+        listOf(
+            Triple(Language.Russian, R.string.russian_model, "ru"),
+            Triple(Language.Ukrainian, R.string.ukrainian_model, "uk"),
+        ).forEach { (language, title, code) ->
+            if(languages.contains(code)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(24.dp), modifier = Modifier.padding(16.dp)) {
+                    Column(Modifier.padding(0.dp, 8.dp)) {
+                        Text(stringResource(title), style = Typography.Heading.Medium,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).padding(0.dp, 16.dp))
+
+                        val sortedModels = ALL_MODELS.filter {
+                            it.caps.supportedLanguages == setOf(language) ||
+                                (it.id == TINYASR_MODEL_ID && language in it.caps.supportedLanguages)
+                        }.sortedBy { it.caps.paramCount }
+
+                        modelItems(
+                            R.string.all_models, models[language], { updateModelOptions(code, it) },
+                            sortedModels + listOf(null))
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+            }
         }
 
         Tip(stringResource(R.string.parameter_count_tip), TipKind.Info)

@@ -43,7 +43,8 @@
     <string name="small_en_name">Whisper EN-244</string>
 
     <string name="asr4all_s_name">asr4all S-28</string>
-    <string name="asr4all_m_name">asr4all M-56 (Default)</string>
+    <string name="asr4all_m_name">asr4all M-56</string>
+    <string name="tinyasr_en_ru_uk_name">TinyASR EN/RU/UK (Default)</string>
     <string name="asr4all_l_name">asr4all L-97</string>
 
     <string name="asr4all_m_es_name">asr4all M-56 Spanish</string>

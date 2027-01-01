@@ -98,6 +98,8 @@
     <string name="parameter_count_tip">Tip: The number is the model\'s parameter count in millions. More parameters = slower and more accurate</string>
     <string name="english_model">English Model</string>
     <string name="spanish_model">Spanish Model</string>
+    <string name="russian_model">Russian Model</string>
+    <string name="ukrainian_model">Ukrainian Model</string>
     <string name="model_disabled_use_multilingual">Use multilingual model option</string>
     <string name="multilingual_model">Multilingual Model</string>
     <string name="streaming_models_recommended">Streaming (recommended)</string>

@@ -27,6 +27,7 @@ import org.futo.voiceinput.settings.SettingsViewModel
 import org.futo.voiceinput.settings.Tip
 import org.futo.voiceinput.settings.TipKind
 import org.futo.voiceinput.settings.useDataStore
+import org.futo.voiceinput.shared.DefaultModelOption
 import org.futo.voiceinput.shared.types.getLanguageFromWhisperString
 
 
@@ -69,7 +70,8 @@ fun LanguagesScreen(
 
     val modelOptions = useDataStore(MODEL_OPTIONS)
     val model = remember(modelOptions.value) {
-        modelOptions.value.filter { it.startsWith("multi:") }.parseModelOptions()[0].second
+        modelOptions.value.filter { it.startsWith("multi:") }.parseModelOptions()
+            .ifEmpty { DefaultModelOption.parseModelOptions() }[0].second
     }
 
     SettingsRootListLazy {

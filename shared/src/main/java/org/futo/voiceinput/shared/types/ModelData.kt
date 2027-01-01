@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.annotation.StringRes
 import org.futo.voiceinput.shared.ggml.InvalidModelException
 import org.futo.voiceinput.shared.ggml.WhisperGGML
+import org.futo.voiceinput.shared.tinyasr.TinyAsrEngine
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 
 data class ModelCapabilities(
     val supportedLanguages: Set<Language>,
@@ -69,7 +71,7 @@ interface ModelLoader {
     /// Returns list of files to clean up after an upgrade has been completed.
     fun getCleanupListAfterUpgrade(context: Context): List<String> = emptyList()
 
-    fun loadGGML(context: Context): WhisperGGML
+    fun loadEngine(context: Context): SpeechEngine
 
     fun key(context: Context): Any
 
@@ -98,7 +100,7 @@ internal class ModelBuiltInAsset(
         return emptyList()
     }
 
-    override fun loadGGML(context: Context): WhisperGGML {
+    override fun loadEngine(context: Context): SpeechEngine {
         val file = File(context.codeCacheDir, "_FUTOASSET_$ggmlFile")
 
         if(!refreshed) {
@@ -119,6 +121,55 @@ internal class ModelBuiltInAsset(
     }
 
     override fun getPresence(context: Context): ModelPresence = ModelPresence.Exists
+}
+
+internal class ModelBuiltInTinyAsr(
+    override val id: String,
+    override val name: Int,
+    val tzfAsset: String,
+    val vadAsset: String,
+    override val caps: ModelCapabilities,
+    override val legacyId: LegacyId = LegacyId.None,
+) : ModelLoader {
+    override fun exists(context: Context): Boolean = true
+
+    override fun getRequiredDownloadList(context: Context, forUpgrade: Boolean): List<String> = emptyList()
+
+    override fun loadEngine(context: Context): SpeechEngine {
+        val dir = File(context.filesDir, "tinyasr")
+        val marker = File(dir, ASSET_VERSION_MARKER)
+        if (!marker.isFile || marker.readText() != TINYASR_ASSET_VERSION) {
+            dir.deleteRecursively()
+            dir.mkdirs()
+        }
+        val tzf = extractAsset(context, tzfAsset, File(dir, File(tzfAsset).name))
+        val vad = extractAsset(context, vadAsset, File(dir, File(vadAsset).name))
+        if (!marker.isFile) marker.writeText(TINYASR_ASSET_VERSION)
+        return TinyAsrEngine.load(tzf, vad)
+    }
+
+    override fun key(context: Context): Any = "BuiltInTinyAsr:$tzfAsset:$vadAsset"
+
+    override fun getPresence(context: Context): ModelPresence = ModelPresence.Exists
+
+    private fun extractAsset(context: Context, assetPath: String, outFile: File): File {
+        if (outFile.isFile && outFile.length() > 0) return outFile
+        val tmp = File(outFile.parentFile, outFile.name + ".tmp")
+        context.assets.open(assetPath).use { input ->
+            tmp.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+        }
+        if (!tmp.renameTo(outFile)) {
+            tmp.delete()
+            throw IOException("Failed to extract TinyASR asset $assetPath")
+        }
+        return outFile
+    }
+
+    companion object {
+        private const val ASSET_VERSION_MARKER = ".version"
+        // Bump whenever bundled TinyASR assets change (also update checksums in shared/build.gradle).
+        const val TINYASR_ASSET_VERSION = "1"
+    }
 }
 
 private fun Context.ggmlFile(fname: String) = File(filesDir, fname)
@@ -154,7 +205,7 @@ data class ModelDownloadable(
     override fun getCleanupListAfterUpgrade(context: Context): List<String> =
         backwardsCompatFiles + otherCleanupFiles
 
-    override fun loadGGML(context: Context): WhisperGGML {
+    override fun loadEngine(context: Context): SpeechEngine {
         val file = matchingFile(context) ?: throw FileNotFoundException()
         return try {
             WhisperGGML(file)

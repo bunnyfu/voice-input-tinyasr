@@ -356,7 +356,11 @@ class VoiceInputMethodService : InputMethodService(), LifecycleOwner, ViewModelS
         if(needsInitialization) {
             needsInitialization = false
 
-            if(recognizer == null) initRecognizerView()
+            // Recreate the view on every show so that loadRecognizerSettings() re-runs and the
+            // dictation language is freshly resolved from the currently active keyboard.
+            recognizer?.reset()
+            recognizer = null
+            initRecognizerView()
             recognizer?.reset()
             recognizer?.start()
         } else {

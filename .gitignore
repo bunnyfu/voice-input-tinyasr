@@ -52,3 +52,6 @@ app/release/*.apk
 app/release/*.zip
 keystore.properties
 crashreporting.properties
+
+# TinyASR model assets - fetched via scripts/fetch-tinyasr-assets.sh (see README.md)
+shared/src/main/assets/tinyasr/

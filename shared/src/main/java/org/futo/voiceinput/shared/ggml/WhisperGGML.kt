@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.withContext
+import org.futo.voiceinput.shared.types.SpeechEngine
 import java.io.File
 
 @OptIn(DelicateCoroutinesApi::class)
@@ -24,7 +25,7 @@ class InvalidModelException(val fileError: Boolean) : Exception("The Whisper mod
 @Keep
 class WhisperGGML(
     file: File
-) {
+) : SpeechEngine {
     private var handle: Long = 0L
     init {
         handle = openNative(file.absolutePath)
@@ -45,7 +46,7 @@ class WhisperGGML(
     // 1 language = will force that language
     // 2 or more languages = autodetect between those languages
     @Throws(BailLanguageException::class, InferenceCancelledException::class)
-    suspend fun infer(
+    override suspend fun infer(
         sampleFlow: Flow<FloatArray>,
         prompt: String,
         languages: Array<String>,
@@ -127,12 +128,12 @@ class WhisperGGML(
         }
     }
 
-    fun cancel() {
+    override fun cancel() {
         if(handle == 0L) return
         cancelNative(handle)
     }
 
-    suspend fun close() = withContext(inferenceContext) {
+    override suspend fun close() = withContext(inferenceContext) {
         if(handle != 0L) {
             closeNative(handle)
         }

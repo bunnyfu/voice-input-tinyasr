@@ -4,21 +4,21 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.futo.voiceinput.shared.ggml.WhisperGGML
 import org.futo.voiceinput.shared.types.ModelLoader
+import org.futo.voiceinput.shared.types.SpeechEngine
 
 class ModelManager(
     val context: Context
 ) {
-    private val loadedModels: HashMap<Any, WhisperGGML> = hashMapOf()
+    private val loadedModels: HashMap<Any, SpeechEngine> = hashMapOf()
     private val cleanupMutex = Mutex()
 
-    fun obtainModel(model: ModelLoader): WhisperGGML {
+    fun obtainModel(model: ModelLoader): SpeechEngine {
         //if(users.isEmpty())
         //    throw IllegalStateException("There must be a user during obtainModel")
 
         return loadedModels.getOrPut(model.key(context)) {
-            model.loadGGML(context)
+            model.loadEngine(context)
         }
     }
 
