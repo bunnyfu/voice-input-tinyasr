@@ -144,6 +144,7 @@
     <string name="payment_error">Payment Error</string>
     <string name="help_title">Help</string>
     <string name="credits_title">Credits</string>
+    <string name="credits_modification_notice">This app is an unofficial TinyASR-only modification of FUTO Voice Input and is not affiliated with FUTO. It is licensed under the FUTO Source First License 1.0 (non-commercial). See the project README for source, licensing and build instructions.</string>
     <string name="payment_title">Payment</string>
     <string name="dependencies">Dependencies</string>
     <string name="simplekeyboard_incompatible_details">You appear to be using Simple Keyboard. Unfortunately, this keyboard does not have a voice input button at this time. You will need to use a different keyboard if you want to trigger Voice Input from your keyboard.</string>

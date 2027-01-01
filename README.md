@@ -1,14 +1,91 @@
-# FUTO Voice Input
+# FUTO Voice Input — TinyASR Edition (unofficial fork)
+
+> **Unofficial modification.** This repository is an unofficial, TinyASR-only fork of
+> [FUTO Voice Input](https://github.com/futo-org/voice-input). It is **not affiliated with or endorsed
+> by FUTO**. The app name, package id (`org.futo.voiceinput`) and icon are deliberately unchanged so the
+> build installs as an upgrade over the official app. The code remains under the
+> [FUTO Source First License 1.0](LICENSE.md) — **non-commercial** personal use only. For the official
+> application, see the [FUTO Voice Input page](https://voiceinput.futo.org/).
 
 FUTO Voice Input is an application that lets you do speech-to-text on Android, integrating with third party keyboards or apps that use the generic speech-to-text APIs.
 
-To download the application, visit the [FUTO Voice Input page](https://voiceinput.futo.org/). You can also find the contact there to report issues or suggestions.
+This fork replaces the original speech engine with [TinyASR](https://github.com/dkaraush/tinyasr)
+(Apache-2.0, by Telegram): a single, fully offline model pack for English, Russian and Ukrainian
+bundled inside the APK. The original ggml/whisper/asr4all engine and all downloaded models have been
+removed.
 
-If you have any feedback, issues are welcomed on the [public issue tracker](https://github.com/futo-org/voice-input/issues). Private inquiries are welcomed at the support email listed on the [website](https://voiceinput.futo.org/), or via the Send Feedback button in-app.
+## Modifications
 
-## Status
+This is a **TinyASR-only modified build** of FUTO Voice Input. The original ggml/whisper/asr4all
+speech engine and all downloadable models have been **removed**; the app bundles a single TinyASR
+model (English/Russian/Ukrainian, fully offline) inside the APK.
 
-Development has largely shifted focus to the [FUTO Keyboard app](https://keyboard.futo.org/), which has voice input built-in. However, FUTO Voice Input will remain available if you prefer to use it with another keyboard.
+- Dictation language now follows the language of the keyboard you were typing on (on Android 12+ the
+  last-used keyboard subtype is considered too), falling back to the device locale; the in-app
+  language selector only appears when neither matches an enabled language. Your saved language
+  settings are untouched, and enabling a single language in settings still skips selection entirely.
+- The software has been modified, as required to be disclosed by the FUTO Source First License 1.0.
+- Payment functionality (in-app billing / donations) is kept fully intact.
+- Distributed for non-commercial personal use only; the original license and copyright notices are
+  retained (see `LICENSE.md` and `THIRD_PARTY_NOTICES.md`, both also packaged in the APK under
+  `assets/legal/`).
+
+TinyASR is provided by Telegram under the Apache License 2.0; see `THIRD_PARTY_NOTICES.md`.
+
+## Known limitations
+
+- **arm64-v8a only** — the bundled TinyASR JNI libraries ship for arm64 only.
+- **English, Russian and Ukrainian only** — the bundled TinyASR model pack does not cover other
+  languages (the upstream build used OpenAI Whisper models with many more languages).
+- **Language detection is best-effort** — the dictation language is inferred from your keyboard's
+  locale (on Android 12+, also the last-used keyboard subtype) or the device locale; when nothing
+  matches the languages you enabled, an in-app language selector is shown.
+- **No in-app model downloads** — the model pack is bundled in the APK; the build fetches it from
+  Hugging Face (see below), the app itself never downloads models.
+
+## Building from source
+
+### Prerequisites
+
+- JDK 17 or newer (verified with JDK 21)
+- Android SDK with platform 36 and build-tools 36.0.0 (no NDK needed anymore)
+- `curl` and standard shell tools (for the asset fetch script)
+
+### Steps
+
+```bash
+git clone <this-repository> && cd voice-input
+
+# 1. Fetch the TinyASR model assets (~40 MB, not committed to git) and verify their checksums
+./scripts/fetch-tinyasr-assets.sh
+
+# 2. Point Gradle at your Android SDK (or set ANDROID_HOME instead)
+echo "sdk.dir=/path/to/Android/Sdk" > local.properties
+
+# 3. Build
+VERSION_NAME=1.1-tinyasr VERSION_CODE=10002 ./gradlew :app:assembleFDroidRelease
+```
+
+The APK lands in `app/build/outputs/apk/fDroid/release/`. If no `keystore.properties` exists in the
+repository root, the release build is signed with the debug key — fine for personal installation.
+(`VERSION_NAME`/`VERSION_CODE` are optional; without them the version is derived from git tags.)
+
+To verify assets and run unit tests:
+
+```bash
+./gradlew :shared:verifyTinyAsrAssets :app:testFDroidReleaseUnitTest
+```
+
+### Build flavors
+
+There are four build flavors:
+* `dev` - for development, includes Play Store billing and all payment methods, auto-update, etc
+* `playStore` - Play Store build, does not include auto-update and only includes Play Store billing
+* `standalone` - does not include Play Store billing library, includes auto-update
+* `fDroid` - does not include Play Store billing nor auto-update (used by this fork)
+
+`libs/vad-release.aar` (WebRTC VAD bindings) is vendored in the repository and resolved through the
+`flatDir` repository in `settings.gradle`; no submodules are required.
 
 ## API support
 
@@ -39,61 +116,41 @@ Incompatible keyboards:
 * **Simple Keyboard** by Simple Mobile Tools - [no voice button](https://github.com/SimpleMobileTools/Simple-Keyboard/issues/201)
 * **TypeWise** - no voice button [but suggestion filed in 2019](https://suggestions.typewise.app/suggestions/65517/voice-to-text-dictation)
 
-## Model  support
+## Bundled TinyASR assets
 
-Whisper, Parakeet, asr4all are currently supported, with more coming.
+The build requires two model assets under `shared/src/main/assets/tinyasr/`. They are **not committed
+to git** (`.gitignore`d) — `scripts/fetch-tinyasr-assets.sh` downloads, decompresses and SHA-256
+verifies them, and the `verifyTinyAsrAssets` Gradle task re-checks the checksums at build time
+(checksums in `shared/build.gradle`):
 
-## Language support
+1. `en-ru-uk.tzf` — TinyASR en/ru/uk model pack, from
+   `https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-ru-uk.tzf.gz`
+   - SHA-256: `78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69`
+2. `silero_vad.onnx` — Silero VAD model, from
+   `https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz`
+   - SHA-256: `f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31`
 
-For multilingual input we use OpenAI Whisper model, and could theoretically support all of the languages that OpenAI Whisper supports. However, in practice, the smaller models tend to not perform too good with languages that had fewer training hours. To avoid presenting something worse than nothing, only languages with more than 1,000 training hours are included as options in the UI:
-* English
-* Chinese (currently has some weird behavior between traditional/simplified)
-* German
-* Spanish
-* Russian
-* French
-* Portuguese
-* Korean
-* Japanese
-* Turkish
-* Polish
-* Italian
-* Swedish
-* Dutch
-* Catalan
-* Finnish
-* Indonesian
-
-Language support and accuracy may expand in the future with better optimization and fine-tuned models. Feedback is welcomed about language-related issues or general language accuracy.
-
-## Development
-
-You can develop this app by opening it in Android Studio. Otherwise, you can use Gradle to build the app like so:
-```bash
-./gradlew assembleStandaloneRelease
-```
-
-There are four build flavors:
-* `dev` - for development, includes Play Store billing and all payment methods, auto-update, etc
-* `playStore` - Play Store build, does not include auto-update and only includes Play Store billing
-* `standalone` - does not include Play Store billing library, includes auto-update
-* `fDroid` - does not include Play Store billing nor auto-update
-
-Some prebuilt binaries are included in the `libs` directory to make the build faster, there are also instructions to build them yourself.
+The script keeps downloaded `.gz` files in a cache directory between runs
+(default `~/.cache/tinyasr-assets`; pass a path as the first argument to override) and reuses assets
+that already pass the checksum check.
 
 ## License
 
 This code is currently licensed under the [FUTO Source First License 1.0](LICENSE.md)
+
+The bundled TinyASR components (Kotlin wrapper, JNI libraries and model assets) are Apache License
+2.0; see `THIRD_PARTY_NOTICES.md`.
 
 ## Credits
 
 The microphone icon was taken from [Feather Icons](https://feathericons.com/), an open-source icon pack authored by Cole Bemis.
 
 Thanks to the following projects for making this possible:
-* OpenAI - [OpenAI Whisper](https://github.com/openai/whisper/)
-* Georgi Gerganov - [whisper.cpp](https://github.com/ggerganov/whisper.cpp)
-* TensorFlow Authors - [TensorFlow Lite](https://mvnrepository.com/artifact/org.tensorflow/tensorflow-lite) (tflite was used in the past, it's no longer used)
+* Telegram / [dkaraush](https://github.com/dkaraush) - [TinyASR](https://github.com/dkaraush/tinyasr) speech engine and en/ru/uk model pack (Apache-2.0)
+* [imgndragon](https://github.com/imgndragon/tinyasr-android) - TinyASR Android Kotlin wrapper and JNI bridge (Apache-2.0)
+* [Silero VAD](https://github.com/snake-up/adaptive-vad) - voice activity detection model, bundled in the TinyASR model pack (see `THIRD_PARTY_NOTICES.md`)
 * Max-Planck-Society - [PocketFFT](https://gitlab.mpcdf.mpg.de/mtr/pocketfft/-/blob/master/LICENSE.md)
 * The WebRTC project authors - [WebRTC VAD](https://github.com/abb128/android-vad/blob/main/vad/src/main/jni/webrtc_vad/LICENSE)
 * Georgiy Konovalov - [android-vad](https://github.com/abb128/android-vad)
+* Upstream FUTO Voice Input authors - the original application this fork is based on
 * Other app dependencies, listed in app/build.gradle
