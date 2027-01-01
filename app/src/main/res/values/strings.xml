@@ -9,6 +9,7 @@
     <string name="verbose_mode">Verbose Mode</string>
     <string name="go">Go</string>
     <string name="thanks_for_the_voice_recognition_model">Thanks for the voice recognition model.</string>
+    <string name="thanks_for_the_silero_voice_activity_detection_model">Thanks for the Silero voice activity detection model.</string>
     <string name="thanks_for_the_machine_learning_inference_library">Thanks for the machine learning inference library</string>
     <string name="thanks_for_the_fft_library_used_to_convert_audio_to_model_input">Thanks for the FFT library, used to convert audio to model input</string>
     <string name="thanks_for_the_voice_activity_detection_to_stop_recognition_on_silence">Thanks for the voice activity detection to stop recognition on silence</string>

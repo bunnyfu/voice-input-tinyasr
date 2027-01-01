@@ -107,6 +107,14 @@ fun CreditsScreen(openDependencies: () -> Unit = {}, navController: NavHostContr
         )
 
         CreditItem(
+            name = "Silero VAD",
+            thanksFor = stringResource(R.string.thanks_for_the_silero_voice_activity_detection_model),
+            link = "https://github.com/snakers4/silero-vad",
+            license = "MIT",
+            copyright = "Copyright (c) 2020-present Silero Team"
+        )
+
+        CreditItem(
             name = "PocketFFT",
             thanksFor = stringResource(R.string.thanks_for_the_fft_library_used_to_convert_audio_to_model_input),
             link = "https://gitlab.mpcdf.mpg.de/mtr/pocketfft/-/blob/master/LICENSE.md",

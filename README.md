@@ -2,8 +2,11 @@
 
 > **Unofficial modification.** This repository is an unofficial, TinyASR-only fork of
 > [FUTO Voice Input](https://github.com/futo-org/voice-input). It is **not affiliated with or endorsed
-> by FUTO**. The app name, package id (`org.futo.voiceinput`) and icon are deliberately unchanged so the
-> build installs as an upgrade over the official app. The code remains under the
+> by FUTO**. The app name, package id (`org.futo.voiceinput`) and icon are deliberately unchanged.
+> **Note:** although the package id matches the official app, this fork is signed with a different
+> signing key, so it is *not* a drop-in update over the official FUTO build — **uninstall the official
+> app first**, then install this fork. Updates of this fork install over previous builds of this fork
+> (same signing key). The code remains under the
 > [FUTO Source First License 1.0](LICENSE.md) — **non-commercial** personal use only. For the official
 > application, see the [FUTO Voice Input page](https://voiceinput.futo.org/).
 
@@ -62,13 +65,17 @@ git clone <this-repository> && cd voice-input
 # 2. Point Gradle at your Android SDK (or set ANDROID_HOME instead)
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties
 
-# 3. Build
-VERSION_NAME=1.1-tinyasr VERSION_CODE=10002 ./gradlew :app:assembleFDroidRelease
+# 3. Build (no environment variables needed)
+./gradlew :app:assembleFDroidRelease
 ```
 
 The APK lands in `app/build/outputs/apk/fDroid/release/`. If no `keystore.properties` exists in the
 repository root, the release build is signed with the debug key — fine for personal installation.
-(`VERSION_NAME`/`VERSION_CODE` are optional; without them the version is derived from git tags.)
+(`VERSION_NAME`/`VERSION_CODE` environment variables are optional overrides; without them the version
+is derived from git — the commit count on `master` (falling back to `HEAD`), and the nearest tag,
+falling back to the short commit id. On a fresh clone without tags you get a sane positive
+versionCode and a `0.0.0-<commit>` style versionName. To pin a release version, set e.g.
+`VERSION_NAME=1.1-tinyasr VERSION_CODE=10002`.)
 
 To verify assets and run unit tests:
 
@@ -78,8 +85,9 @@ To verify assets and run unit tests:
 
 ### Build flavors
 
-There are four build flavors:
+There are five build flavors:
 * `dev` - for development, includes Play Store billing and all payment methods, auto-update, etc
+* `devSameId` - like `dev`, but keeps the same application id (no `.dev` suffix)
 * `playStore` - Play Store build, does not include auto-update and only includes Play Store billing
 * `standalone` - does not include Play Store billing library, includes auto-update
 * `fDroid` - does not include Play Store billing nor auto-update (used by this fork)
@@ -139,7 +147,8 @@ that already pass the checksum check.
 This code is currently licensed under the [FUTO Source First License 1.0](LICENSE.md)
 
 The bundled TinyASR components (Kotlin wrapper, JNI libraries and model assets) are Apache License
-2.0; see `THIRD_PARTY_NOTICES.md`.
+2.0; the bundled Silero VAD model is MIT licensed; see `THIRD_PARTY_NOTICES.md` (full license texts
+are shipped under `assets/legal/` in the APK).
 
 ## Credits
 
@@ -148,7 +157,7 @@ The microphone icon was taken from [Feather Icons](https://feathericons.com/), a
 Thanks to the following projects for making this possible:
 * Telegram / [dkaraush](https://github.com/dkaraush) - [TinyASR](https://github.com/dkaraush/tinyasr) speech engine and en/ru/uk model pack (Apache-2.0)
 * [imgndragon](https://github.com/imgndragon/tinyasr-android) - TinyASR Android Kotlin wrapper and JNI bridge (Apache-2.0)
-* [Silero VAD](https://github.com/snake-up/adaptive-vad) - voice activity detection model, bundled in the TinyASR model pack (see `THIRD_PARTY_NOTICES.md`)
+* [Silero Team](https://github.com/snakers4/silero-vad) - Silero VAD voice activity detection model (MIT), bundled in the TinyASR model pack (see `THIRD_PARTY_NOTICES.md`)
 * Max-Planck-Society - [PocketFFT](https://gitlab.mpcdf.mpg.de/mtr/pocketfft/-/blob/master/LICENSE.md)
 * The WebRTC project authors - [WebRTC VAD](https://github.com/abb128/android-vad/blob/main/vad/src/main/jni/webrtc_vad/LICENSE)
 * Georgiy Konovalov - [android-vad](https://github.com/abb128/android-vad)

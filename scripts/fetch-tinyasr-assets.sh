@@ -20,7 +20,7 @@ DEST="${TINYASR_ASSETS_DIR:-$REPO_ROOT/shared/src/main/assets/tinyasr}"
 CACHE="${1:-${TINYASR_ASSETS_CACHE:-$HOME/.cache/tinyasr-assets}}"
 HF_BASE="https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models"
 
-# name, gz size on HF, sha256 of the decompressed file
+# name|sha256 of the decompressed file
 ASSETS=(
   "en-ru-uk.tzf|78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69"
   "silero_vad.onnx|f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
@@ -58,7 +58,11 @@ for entry in "${ASSETS[@]}"; do
   fi
 
   echo "Extract $name..."
-  gunzip -c "$gz" > "$out.part"
+  if ! gunzip -c "$gz" > "$out.part"; then
+    rm -f "$out.part" "$gz"
+    echo "ERROR: failed to decompress cached $gz (corrupt?); deleted it so the next run re-downloads it" >&2
+    exit 1
+  fi
   actual="$(sha256_of "$out.part")"
   if [ "$actual" != "$expected" ]; then
     rm -f "$out.part"

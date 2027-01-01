@@ -125,9 +125,14 @@ class TinyAsrEngine private constructor(
         fun load(asrModel: File, vadModel: File): TinyAsrEngine {
             val models = try {
                 TinyAsrModels.loadFile(asrModel, vadModel)
-            } catch (e: TinyAsrException) {
-                Log.e("TinyAsrEngine", "Failed to load TinyASR model", e)
-                throw InvalidModelException(false)
+            } catch (e: Throwable) {
+                // TinyAsrException for load errors; LinkageError (e.g. UnsatisfiedLinkError) when the
+                // arm64-only native libraries can't be loaded on other architectures.
+                if (e is TinyAsrException || e is LinkageError) {
+                    Log.e("TinyAsrEngine", "Failed to load TinyASR model", e)
+                    throw InvalidModelException(false)
+                }
+                throw e
             }
             return TinyAsrEngine(models)
         }

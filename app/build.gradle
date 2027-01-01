@@ -17,16 +17,22 @@ def getVersionCode = { ->
         }
     }
 
-    try {
-        def result = providers.exec {
-            commandLine 'git', 'rev-list', '--count', 'master'
-        }.standardOutput.asText.get()
+    // A fresh clone may not have a local 'master' branch (e.g. default branch is something else),
+    // so fall back to HEAD; clamp to at least 1 so the build never fails on versionCode.
+    for (def ref : ['master', 'HEAD']) {
+        try {
+            def result = providers.exec {
+                commandLine 'git', 'rev-list', '--count', ref
+            }.standardOutput.asText.get()
 
-        return Integer.parseInt(result.toString().trim())
-    } catch (ignored) {
-        project.logger.lifecycle("Failed to get rev-list count from git! " + ignored.toString())
-        return -1
+            return Math.max(1, Integer.parseInt(result.toString().trim()))
+        } catch (ignored) {
+            project.logger.lifecycle("Failed to get rev-list count from git for '$ref': " + ignored.toString())
+        }
     }
+
+    project.logger.lifecycle("No git rev-list count available; falling back to versionCode 1")
+    return 1
 }
 
 def getVersionName = { ->
@@ -40,11 +46,30 @@ def getVersionName = { ->
             commandLine 'git', 'describe', '--tags'
         }.standardOutput.asText.get()
 
-        return result.toString().trim()
+        def name = result.toString().trim()
+        if (name) {
+            return name
+        }
     } catch (ignored) {
-        project.logger.lifecycle("Failed to get version name tag from git!")
-        return "0.0.0"
+        project.logger.lifecycle("Failed to get version name tag from git: " + ignored.toString())
     }
+
+    // No tags in the repo (e.g. a shallow or tags-less clone): use a short commit id, then a
+    // non-empty fallback so versionName is never empty or misleading.
+    try {
+        def result = providers.exec {
+            commandLine 'git', 'rev-parse', '--short', 'HEAD'
+        }.standardOutput.asText.get()
+
+        def name = result.toString().trim()
+        if (name) {
+            return "0.0.0-" + name
+        }
+    } catch (ignored) {
+        project.logger.lifecycle("Failed to get short git revision: " + ignored.toString())
+    }
+
+    return "1.1-tinyasr"
 }
 
 licenseList {
